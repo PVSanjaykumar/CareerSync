@@ -1,6 +1,7 @@
+
 import { useState } from "react";
 
-function StudentLogin({ onLoginSuccess, onRegister, onBack }) {
+function StudentLogin({ onLoginSuccess, onRegister, onBack, onForgotPassword }) {
   const [collegeId, setCollegeId] = useState("");
   const [password, setPassword] = useState("");
 
@@ -37,11 +38,9 @@ function StudentLogin({ onLoginSuccess, onRegister, onBack }) {
         throw new Error(data.message || "Login failed.");
       }
 
-      // Store authentication data
       localStorage.setItem("token", data.token);
       localStorage.setItem("student", JSON.stringify(data.student));
 
-      // Move to Student Dashboard
       onLoginSuccess(data.student);
     } catch (error) {
       console.error("Login error:", error);
@@ -54,25 +53,16 @@ function StudentLogin({ onLoginSuccess, onRegister, onBack }) {
   return (
     <div className="auth-page">
       <div className="login-card">
-        {/* HEADER */}
 
         <div className="auth-header">
           <div className="auth-logo">🎓</div>
-
           <h1>Student Login</h1>
-
           <p>Login to access your CareerSync placement dashboard.</p>
         </div>
 
-        {/* ERROR */}
-
         {error && <div className="auth-error">⚠️ {error}</div>}
 
-        {/* FORM */}
-
         <form onSubmit={handleSubmit}>
-          {/* COLLEGE ID */}
-
           <div className="auth-field">
             <label>🪪 College ID</label>
 
@@ -89,8 +79,6 @@ function StudentLogin({ onLoginSuccess, onRegister, onBack }) {
             />
           </div>
 
-          {/* PASSWORD */}
-
           <div className="auth-field">
             <label>🔐 Password</label>
 
@@ -105,16 +93,26 @@ function StudentLogin({ onLoginSuccess, onRegister, onBack }) {
               autoComplete="current-password"
               required
             />
+
+            {/* FORGOT PASSWORD */}
+            <div className="forgot-password-link">
+              <button
+                type="button"
+                onClick={onForgotPassword}
+              >
+                Forgot Password?
+              </button>
+            </div>
           </div>
 
-          {/* LOGIN */}
-
-          <button type="submit" className="auth-primary-btn" disabled={loading}>
+          <button
+            type="submit"
+            className="auth-primary-btn"
+            disabled={loading}
+          >
             {loading ? "Logging in..." : "🔐 Login"}
           </button>
         </form>
-
-        {/* REGISTER */}
 
         <div className="auth-footer">
           <span>Don't have a CareerSync account?</span>
@@ -124,11 +122,14 @@ function StudentLogin({ onLoginSuccess, onRegister, onBack }) {
           </button>
         </div>
 
-        {/* BACK */}
-
-        <button type="button" className="auth-back-btn" onClick={onBack}>
+        <button
+          type="button"
+          className="auth-back-btn"
+          onClick={onBack}
+        >
           ← Back to Student Home
         </button>
+
       </div>
     </div>
   );

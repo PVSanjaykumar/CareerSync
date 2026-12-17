@@ -2,6 +2,8 @@ const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const crypto = require("crypto");
+const { sendPasswordResetEmail } = require("../services/emailService");
 
 const router = express.Router();
 
@@ -228,6 +230,161 @@ router.post("/login", async (req, res) => {
     });
   }
 });
+
+
+// ======================================================
+// STUDENT FORGOT PASSWORD
+// ======================================================
+
+router.post("/forgot-password", async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      return res.status(400).json({
+        message: "Please enter a valid email address.",
+      });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    // Find only student accounts
+    const student = await User.findOne({
+      email: normalizedEmail,
+      role: "student",
+    });
+
+    const message =
+      "If an account exists with this email, a password reset link will be sent.";
+
+    // Avoid revealing whether an account exists
+    if (!student) {
+      return res.status(200).json({ message });
+    }
+
+    if (!process.env.FRONTEND_URL) {
+      console.error("FRONTEND_URL is missing.");
+      return res.status(500).json({
+        message: "Password reset is temporarily unavailable.",
+      });
+    }
+
+    // Generate secure random token
+    const resetToken = crypto.randomBytes(32).toString("hex");
+
+    // Store only the hashed token
+    student.passwordResetToken = crypto
+      .createHash("sha256")
+      .update(resetToken)
+      .digest("hex");
+
+    // Token expires in 15 minutes
+    student.passwordResetExpires = new Date(
+      Date.now() + 15 * 60 * 1000
+    );
+
+    await student.save();
+
+    const frontendUrl = process.env.FRONTEND_URL.replace(/\/$/, "");
+
+    const resetUrl =
+      `${frontendUrl}/reset-password/${resetToken}`;
+
+    // Send reset email through Brevo
+    const emailSent = await sendPasswordResetEmail({
+      studentName: student.name,
+      studentEmail: student.email,
+      resetUrl,
+    });
+
+    if (!emailSent) {
+      student.passwordResetToken = null;
+      student.passwordResetExpires = null;
+      await student.save();
+
+      return res.status(200).json({ message });
+    }
+
+    return res.status(200).json({ message });
+
+  } catch (error) {
+    console.error("Student forgot password error:", error);
+
+    return res.status(500).json({
+      message: "Unable to process your request. Please try again.",
+    });
+  }
+});
+
+
+// ======================================================
+// STUDENT RESET PASSWORD
+// ======================================================
+
+router.post("/reset-password/:token", async (req, res) => {
+  try {
+    const { token } = req.params;
+    const { password, confirmPassword } = req.body;
+
+    if (!password || !confirmPassword) {
+      return res.status(400).json({
+        message: "Please enter and confirm your new password.",
+      });
+    }
+
+    if (typeof password !== "string" || password.length < 8) {
+      return res.status(400).json({
+        message: "Password must contain at least 8 characters.",
+      });
+    }
+
+    if (password !== confirmPassword) {
+      return res.status(400).json({
+        message: "Passwords do not match.",
+      });
+    }
+
+    // Hash the received reset token
+    const hashedResetToken = crypto
+      .createHash("sha256")
+      .update(token)
+      .digest("hex");
+
+    // Find only students with a valid, unexpired token
+    const student = await User.findOne({
+      passwordResetToken: hashedResetToken,
+      passwordResetExpires: { $gt: new Date() },
+      role: "student",
+    });
+
+    if (!student) {
+      return res.status(400).json({
+        message: "Reset link is invalid or has expired.",
+      });
+    }
+
+    // Hash and update the new password
+    student.password = await bcrypt.hash(password, 10);
+
+    // Invalidate token after successful reset
+    student.passwordResetToken = null;
+    student.passwordResetExpires = null;
+
+    await student.save();
+
+    return res.status(200).json({
+      message: "Password reset successful. You can now log in.",
+    });
+
+  } catch (error) {
+    console.error("Student reset password error:", error);
+
+    return res.status(500).json({
+      message: "Unable to reset password. Please try again.",
+    });
+  }
+});
+
 
 // ======================================================
 // RECRUITER / PLACEMENT OFFICER LOGIN

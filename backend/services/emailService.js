@@ -428,8 +428,115 @@ CareerSync Placement Cell
   }
 };
 
+const sendPasswordResetEmail = async ({
+  studentName,
+  studentEmail,
+  resetUrl,
+}) => {
+  try {
+    if (
+      !process.env.BREVO_API_KEY ||
+      !process.env.BREVO_SENDER_EMAIL ||
+      !process.env.BREVO_SENDER_NAME
+    ) {
+      throw new Error("Brevo environment variables are missing.");
+    }
+
+    const brevo = new BrevoClient({
+      apiKey: process.env.BREVO_API_KEY,
+    });
+
+    const safeName = escapeHtml(studentName);
+    const safeUrl = escapeHtml(resetUrl);
+
+    const result = await brevo.transactionalEmails.sendTransacEmail({
+      subject: "CareerSync - Reset Your Password",
+
+      htmlContent: `
+        <!DOCTYPE html>
+        <html>
+        <body style="font-family:Arial;background:#f5f7fb;padding:30px;">
+          <div style="max-width:600px;margin:auto;background:white;
+                      padding:30px;border-radius:12px;">
+
+            <h2 style="color:#2563eb;">CareerSync</h2>
+
+            <p>Hello <strong>${safeName}</strong>,</p>
+
+            <p>
+              We received a request to reset your CareerSync student account password.
+            </p>
+
+            <p style="margin:30px 0;">
+              <a href="${safeUrl}"
+                 style="background:#2563eb;color:white;padding:12px 22px;
+                        text-decoration:none;border-radius:7px;">
+                Reset Password
+              </a>
+            </p>
+
+            <p>This link expires in 15 minutes and can only be used once.</p>
+
+            <p>If you did not request this, please ignore this email.</p>
+
+            <p>
+              Regards,<br/>
+              <strong>CareerSync Team</strong>
+            </p>
+
+          </div>
+        </body>
+        </html>
+      `,
+
+      textContent: `
+Hello ${studentName},
+
+Reset your CareerSync password using this link:
+
+${resetUrl}
+
+This link expires in 15 minutes and can only be used once.
+
+If you did not request this, ignore this email.
+
+Regards,
+CareerSync Team
+      `,
+
+      sender: {
+        name: process.env.BREVO_SENDER_NAME,
+        email: process.env.BREVO_SENDER_EMAIL,
+      },
+
+      to: [
+        {
+          email: studentEmail,
+          name: studentName,
+        },
+      ],
+    });
+
+    console.log(
+      `Password reset email accepted for ${studentEmail}. Message ID:`,
+      result.messageId,
+    );
+
+    return true;
+  } catch (error) {
+    console.error("Password reset email error:", error.message || error);
+
+    if (error.response) {
+      console.error("Brevo response:", error.response);
+    }
+
+    return false;
+  }
+};
+
 module.exports = {
   sendTechnicalRoundEmail,
   sendApplicationStatusEmail,
   sendNewDriveEmail,
+  sendPasswordResetEmail,
 };

@@ -22,6 +22,8 @@ import StudentRegister from "./pages/StudentRegister";
 import StudentLogin from "./pages/StudentLogin";
 import ResumeLibrary from "./pages/ResumeLibrary";
 import Notifications from "./pages/Notifications";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 
 const demoStudentStats = [
   // Keep your existing demoStudentStats array here.
@@ -118,6 +120,7 @@ function AppContent() {
             onLoginSuccess={() => navigate("/student")}
             onRegister={() => navigate("/student-register")}
             onBack={() => navigate("/student-home")}
+            onForgotPassword={() => navigate("/forgot-password")}
           />
         }
       />
@@ -179,6 +182,10 @@ function AppContent() {
           />
         }
       />
+
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+
+      <Route path="/reset-password/:token" element={<ResetPassword />} />
 
       <Route
         path="/officer"
